@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { checkHealth } from '../api/axios.js';
 
-const MAX_WAKE_WAIT_MS = 45000;
-const RETRY_INTERVAL_MS = 2000;
+const MAX_WAKE_WAIT_MS = 90000;
+const RETRY_INTERVAL_MS = 2500;
 
 /**
  * Pings /api/health on app load, detects Render cold starts (> 2s),

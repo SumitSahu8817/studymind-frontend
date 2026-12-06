@@ -1,6 +1,6 @@
-import { api } from './axios.js';
+import { api, resolveApiBaseUrl } from './axios.js';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const API_BASE_URL = resolveApiBaseUrl();
 
 export async function toggleNotebookShareApi(notebookId, isPublic) {
   const { data } = await api.patch(`/notebooks/${notebookId}/share`, { isPublic });

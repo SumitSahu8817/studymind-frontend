@@ -49,7 +49,7 @@ export default function ColdStartGate({ children }) {
             Backend server is not responding
           </h1>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            {health.error} Make sure the backend server is running (`npm run dev` in `server/`) and MongoDB Atlas is reachable.
+            {health.error} Please check your internet connection or verify that the backend API is live.
           </p>
           <button
             type="button"

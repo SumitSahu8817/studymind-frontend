@@ -1,6 +1,12 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+export function resolveApiBaseUrl() {
+  const raw = (import.meta.env.VITE_API_URL || '/api').trim().replace(/\/+$/, '');
+  if (raw === '/api' || raw.endsWith('/api')) return raw;
+  return `${raw}/api`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 const MAX_TRANSIENT_RETRIES = 3;
 
 export const api = axios.create({
@@ -50,6 +56,6 @@ api.interceptors.response.use(
 );
 
 export async function checkHealth() {
-  const { data } = await api.get('/health', { timeout: 8000 });
+  const { data } = await api.get('/health', { timeout: 15000 });
   return data;
 }
