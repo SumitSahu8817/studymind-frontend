@@ -59,3 +59,8 @@ export async function resetPasswordApi(payload) {
   const { data } = await api.post('/auth/reset-password', payload);
   return data;
 }
+
+export async function updateOnboardingApi(onboardingDone = true) {
+  const { data } = await api.patch('/auth/onboarding', { onboardingDone });
+  return data.user;
+}

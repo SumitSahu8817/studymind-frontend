@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { getMeApi } from '../api/auth.js';
+import { getMeApi, updateOnboardingApi } from '../api/auth.js';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'studymind-token';
@@ -53,6 +53,17 @@ export function AuthProvider({ children }) {
     }
   }, [token, refreshUser]);
 
+  const completeOnboarding = useCallback(async () => {
+    setUser((prev) => (prev ? { ...prev, onboardingDone: true } : prev));
+    try {
+      const updated = await updateOnboardingApi(true);
+      setUser(updated);
+      return updated;
+    } catch {
+      return null;
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -62,6 +73,7 @@ export function AuthProvider({ children }) {
         isAuthenticated: Boolean(token && user),
         completeAuth,
         refreshUser,
+        completeOnboarding,
         logout,
       }}
     >
