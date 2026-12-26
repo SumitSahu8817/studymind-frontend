@@ -59,3 +59,20 @@ export async function deleteSourceApi(notebookId, sourceId) {
   const { data } = await api.delete(`/notebooks/${notebookId}/sources/${sourceId}`);
   return data;
 }
+
+export async function loadSampleNotebookApi() {
+  const { data } = await api.post('/notebooks/sample', {}, { timeout: 90000 });
+  return data;
+}
+
+export async function getChunkDetailApi(notebookId, chunkId) {
+  const { data } = await api.get(`/notebooks/${notebookId}/chunks/${chunkId}`);
+  return data.chunk;
+}
+
+export async function resolveChunkApi(notebookId, { citation = '', snippet = '' } = {}) {
+  const { data } = await api.get(`/notebooks/${notebookId}/chunks/resolve`, {
+    params: { citation, snippet: String(snippet || '').slice(0, 300) },
+  });
+  return data.chunk;
+}

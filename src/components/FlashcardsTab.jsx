@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -11,8 +11,16 @@ import {
 import { generateFlashcardsApi, listFlashcardSetsApi } from '../api/study.js';
 import { getApiError } from '../api/auth.js';
 import { useToast } from '../context/ToastContext.jsx';
+import CitationBadge from './CitationBadge.jsx';
+import { FlashcardSkeleton } from './Skeletons.jsx';
 
-export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
+export default function FlashcardsTab({
+  notebookId,
+  sources,
+  onQuotaChanged,
+  onInspectCitations,
+  activeInspectorChunkId,
+}) {
   const toast = useToast();
   const readySources = sources.filter((s) => s.status === 'ready');
 
@@ -100,22 +108,35 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
     setCurrentIdx((prev) => (prev < cards.length - 1 ? prev + 1 : 0));
   };
 
+  const inspectorCitations = useMemo(
+    () =>
+      cards.map((card) => ({
+        chunkId: card.chunkId || '',
+        label: card.citation,
+        citationLabel: card.citation.split('•')[1]?.trim() || card.citation,
+        sourceTitle: card.citation.split('•')[0]?.trim() || 'Uploaded Source',
+        snippet: `${card.front} — ${card.back}`,
+      })),
+    [cards]
+  );
+
   const currentCard = cards[currentIdx];
 
   return (
     <div className="space-y-6">
       {/* Controls */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="sm-surface-1 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           {sets.length > 0 && (
             <select
               value={activeSetId}
               onChange={(e) => handleSelectSet(e.target.value)}
-              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              aria-label="Select flashcard set"
+              className="sm-surface-2 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:text-slate-100"
             >
               {sets.map((s, idx) => (
                 <option key={s._id} value={s._id}>
-                  Set #{sets.length - idx} ({s.cards?.length || 0} cards)
+                  {s.title || `Set #${sets.length - idx}`} ({s.cards?.length || 0} cards)
                 </option>
               ))}
             </select>
@@ -125,7 +146,8 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
             value={count}
             onChange={(e) => setCount(Number(e.target.value))}
             disabled={generating}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            aria-label="Number of flashcards to generate"
+            className="sm-surface-2 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:text-slate-100"
           >
             <option value={6}>6 cards</option>
             <option value={10}>10 cards</option>
@@ -138,7 +160,7 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
             <button
               type="button"
               onClick={handleShuffle}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="sm-surface-2 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <Shuffle className="h-3.5 w-3.5" />
               Shuffle
@@ -156,10 +178,10 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
         </div>
       </div>
 
-      {loading ? (
-        <div className="mx-auto h-72 max-w-xl animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+      {loading || generating ? (
+        <FlashcardSkeleton />
       ) : !currentCard ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
+        <div className="sm-surface-1 rounded-2xl border-dashed p-12 text-center">
           <Layers className="mx-auto h-9 w-9 text-indigo-500" />
           <h3 className="mt-3 text-lg font-semibold text-slate-900 dark:text-white">
             No flashcards yet
@@ -174,6 +196,7 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
           <div
             role="button"
             tabIndex={0}
+            aria-label={`Flashcard ${currentIdx + 1} of ${cards.length}: ${flipped ? 'showing answer' : 'showing prompt'}. Press Space or Enter to flip.`}
             onClick={() => setFlipped((prev) => !prev)}
             onKeyDown={(e) => {
               if (e.key === ' ' || e.key === 'Enter') {
@@ -185,22 +208,22 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
                 goPrev();
               }
             }}
-            className="perspective-1000 cursor-pointer select-none focus:outline-none"
+            className="perspective-1000 cursor-pointer select-none rounded-3xl"
           >
             <div
-              className={`relative min-h-[280px] w-full rounded-3xl border transition-all duration-300 shadow-sm ${
+              className={`relative flex min-h-[280px] w-full flex-col justify-between rounded-3xl border p-7 transition-all duration-300 shadow-sm sm:p-9 ${
                 flipped
-                  ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-700 dark:bg-indigo-950/50'
-                  : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
-              } flex flex-col justify-between p-7 sm:p-9`}
+                  ? 'border-indigo-400/70 bg-indigo-50/75 dark:border-indigo-500/60 dark:bg-indigo-950/45'
+                  : 'sm-surface-1'
+              }`}
             >
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider">
-                <span className={flipped ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}>
+                <span className={flipped ? 'text-indigo-600 dark:text-indigo-300' : 'text-slate-400'}>
                   {flipped ? 'Answer' : 'Prompt / Question'}
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium normal-case text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <span className="sm-surface-2 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium normal-case text-slate-600 dark:text-slate-300">
                   <RotateCw className="h-3 w-3" />
-                  Click to flip
+                  Click or Space to flip
                 </span>
               </div>
 
@@ -210,13 +233,22 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                 <span>
                   Card {currentIdx + 1} of {cards.length}
                 </span>
-                <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                  {currentCard.citation}
-                </span>
+                <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                  <CitationBadge
+                    compact
+                    label={currentCard.citation}
+                    active={Boolean(
+                      activeInspectorChunkId &&
+                      currentCard.chunkId &&
+                      activeInspectorChunkId === currentCard.chunkId
+                    )}
+                    onClick={() => onInspectCitations?.(inspectorCitations, currentIdx)}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -226,7 +258,7 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
             <button
               type="button"
               onClick={goPrev}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="sm-surface-1 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               <ChevronLeft className="h-4 w-4" />
               Previous
@@ -254,7 +286,7 @@ export default function FlashcardsTab({ notebookId, sources, onQuotaChanged }) {
             <button
               type="button"
               onClick={goNext}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              className="sm-surface-1 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
             >
               Next
               <ChevronRight className="h-4 w-4" />

@@ -42,6 +42,11 @@ export async function getQuizHistoryApi(notebookId) {
   return data.attempts;
 }
 
+export async function getQuizAttemptApi(notebookId, attemptId) {
+  const { data } = await api.get(`/notebooks/${notebookId}/quiz/history/${attemptId}`);
+  return data.attempt;
+}
+
 export async function getWeakAreasApi(notebookId) {
   const { data } = await api.get(`/notebooks/${notebookId}/weak-areas`);
   return data.stats;

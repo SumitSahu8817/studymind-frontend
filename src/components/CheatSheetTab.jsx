@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookMarked,
   Download,
@@ -13,6 +13,8 @@ import { generateCheatSheetApi, getCheatSheetApi } from '../api/study.js';
 import { getApiError } from '../api/auth.js';
 import { useToast } from '../context/ToastContext.jsx';
 import MathText from './MathText.jsx';
+import CitationBadge from './CitationBadge.jsx';
+import { CheatSheetSkeleton } from './Skeletons.jsx';
 
 function buildCheatSheetMarkdown(notebookTitle, content) {
   const lines = [`# ${notebookTitle} — Cheat Sheet`, ''];
@@ -46,7 +48,55 @@ function buildCheatSheetMarkdown(notebookTitle, content) {
   return lines.join('\n');
 }
 
-export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQuotaChanged }) {
+function buildCheatSheetCitations(content) {
+  if (!content) return { list: [], formulaStart: 0, defStart: 0, pointStart: 0 };
+
+  const list = [];
+  const formulaStart = 0;
+  (content.formulas || []).forEach((f) => {
+    list.push({
+      chunkId: f.chunkId || '',
+      label: f.citation,
+      citationLabel: f.citation.split('•')[1]?.trim() || f.citation,
+      sourceTitle: f.citation.split('•')[0]?.trim() || 'Uploaded Source',
+      snippet: `${f.title}: ${f.description || f.formula}`,
+    });
+  });
+
+  const defStart = list.length;
+  (content.definitions || []).forEach((d) => {
+    list.push({
+      chunkId: d.chunkId || '',
+      label: d.citation,
+      citationLabel: d.citation.split('•')[1]?.trim() || d.citation,
+      sourceTitle: d.citation.split('•')[0]?.trim() || 'Uploaded Source',
+      snippet: `${d.term}: ${d.definition}`,
+    });
+  });
+
+  const pointStart = list.length;
+  (content.highYieldPoints || []).forEach((p) => {
+    list.push({
+      chunkId: p.chunkId || '',
+      label: p.citation,
+      citationLabel: p.citation.split('•')[1]?.trim() || p.citation,
+      sourceTitle: p.citation.split('•')[0]?.trim() || 'Uploaded Source',
+      snippet: p.point,
+    });
+  });
+
+  return { list, formulaStart, defStart, pointStart };
+}
+
+export default function CheatSheetTab({
+  notebookId,
+  notebookTitle,
+  sources,
+  onQuotaChanged,
+  onInspectCitations,
+  activeInspectorChunkId,
+  triggerGenerateKey = 0,
+}) {
   const toast = useToast();
   const readySources = sources.filter((s) => s.status === 'ready');
 
@@ -77,6 +127,7 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
   }, [notebookId, selectedSourceId]);
 
   const handleGenerate = async (regenerate = false) => {
+    if (generating || readySources.length === 0) return;
     setGenerating(true);
     try {
       const data = await generateCheatSheetApi(notebookId, {
@@ -96,6 +147,13 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
     }
   };
 
+  useEffect(() => {
+    if (triggerGenerateKey > 0 && !loading && readySources.length > 0) {
+      handleGenerate(Boolean(cheatSheet));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [triggerGenerateKey]);
+
   const handleExportMarkdown = () => {
     if (!cheatSheet?.content) return;
     const md = buildCheatSheetMarkdown(notebookTitle, cheatSheet.content);
@@ -114,17 +172,19 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
   };
 
   const content = cheatSheet?.content;
+  const citationIndex = useMemo(() => buildCheatSheetCitations(content), [content]);
 
   return (
     <div className="space-y-6">
       {/* Controls Bar (hidden when printing PDF) */}
-      <div className="print:hidden flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="print:hidden sm-surface-1 flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-3">
           <select
             value={selectedSourceId}
             onChange={(e) => setSelectedSourceId(e.target.value)}
             disabled={readySources.length === 0 || generating}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            aria-label="Filter cheat sheet by source"
+            className="sm-surface-2 rounded-xl px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:text-slate-100"
           >
             <option value="">All Ready Sources ({readySources.length})</option>
             {readySources.map((src) => (
@@ -135,7 +195,7 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
           </select>
 
           {cheatSheet && isCached && (
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
+            <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
               Cached
             </span>
           )}
@@ -147,7 +207,7 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
               <button
                 type="button"
                 onClick={handleExportMarkdown}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="sm-surface-2 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <Download className="h-3.5 w-3.5" />
                 Export MD
@@ -155,7 +215,7 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="sm-surface-2 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Export PDF
@@ -182,31 +242,27 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
       </div>
 
       {/* Cheat Sheet Body */}
-      {loading ? (
-        <div className="space-y-4 animate-pulse">
-          <div className="h-36 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-48 rounded-2xl bg-slate-200 dark:bg-slate-800" />
-        </div>
+      {loading || generating ? (
+        <CheatSheetSkeleton />
       ) : !content ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
+        <div className="sm-surface-1 rounded-2xl border-dashed p-12 text-center">
           <Sparkles className="mx-auto h-9 w-9 text-indigo-500" />
           <h3 className="mt-3 text-lg font-semibold text-slate-900 dark:text-white">
             No cheat sheet generated yet
           </h3>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-600 dark:text-slate-400">
-            Extract formulas (with KaTeX math), key definitions, and high-yield exam points grounded in your uploaded material.
+            Extract formulas (with KaTeX math), key definitions, and high-yield exam points with clickable citations back to your notes.
           </p>
         </div>
       ) : (
         <div className="space-y-6 print:space-y-4">
-          {/* Print-only header */}
           <div className="hidden print:block border-b border-slate-300 pb-3">
             <h1 className="text-2xl font-bold text-slate-900">{notebookTitle} — StudyMind Cheat Sheet</h1>
           </div>
 
           {/* Formulas */}
           {content.formulas?.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70 print:border-slate-300">
+            <section className="sm-surface-1 rounded-2xl p-5 print:border-slate-300">
               <div className="mb-4 flex items-center gap-2">
                 <Sigma className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -217,17 +273,22 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
                 {content.formulas.map((item, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950 print:bg-white"
+                    className="sm-surface-2 rounded-xl p-4 print:bg-white"
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                         {item.title}
                       </h3>
-                      <span className="shrink-0 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                        {item.citation}
-                      </span>
+                      <CitationBadge
+                        compact
+                        label={item.citation}
+                        active={Boolean(activeInspectorChunkId && item.chunkId && activeInspectorChunkId === item.chunkId)}
+                        onClick={() =>
+                          onInspectCitations?.(citationIndex.list, citationIndex.formulaStart + idx)
+                        }
+                      />
                     </div>
-                    <div className="my-2 rounded-lg bg-white px-3 py-2 dark:bg-slate-900">
+                    <div className="my-2 rounded-lg bg-white px-3 py-2 dark:bg-slate-950">
                       <MathText formula={item.formula} displayMode />
                     </div>
                     {item.description && (
@@ -243,23 +304,28 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
 
           {/* Definitions */}
           {content.definitions?.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70 print:border-slate-300">
+            <section className="sm-surface-1 rounded-2xl p-5 print:border-slate-300">
               <div className="mb-4 flex items-center gap-2">
                 <BookMarked className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
                   Core Definitions ({content.definitions.length})
                 </h2>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-slate-200/70 dark:divide-slate-800">
                 {content.definitions.map((item, idx) => (
                   <div key={idx} className="py-3 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {item.term}
                       </span>
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {item.citation}
-                      </span>
+                      <CitationBadge
+                        compact
+                        label={item.citation}
+                        active={Boolean(activeInspectorChunkId && item.chunkId && activeInspectorChunkId === item.chunkId)}
+                        onClick={() =>
+                          onInspectCitations?.(citationIndex.list, citationIndex.defStart + idx)
+                        }
+                      />
                     </div>
                     <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                       {item.definition}
@@ -272,7 +338,7 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
 
           {/* High-Yield Points */}
           {content.highYieldPoints?.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70 print:border-slate-300">
+            <section className="sm-surface-1 rounded-2xl p-5 print:border-slate-300">
               <div className="mb-4 flex items-center gap-2">
                 <Zap className="h-5 w-5 text-amber-500" />
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -283,12 +349,17 @@ export default function CheatSheetTab({ notebookId, notebookTitle, sources, onQu
                 {content.highYieldPoints.map((item, idx) => (
                   <li
                     key={idx}
-                    className="flex flex-wrap items-start justify-between gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-800 dark:bg-slate-950 dark:text-slate-200 print:bg-white"
+                    className="sm-surface-2 flex flex-wrap items-start justify-between gap-2 rounded-xl p-3 text-sm text-slate-800 dark:text-slate-200 print:bg-white"
                   >
                     <span className="flex-1 leading-relaxed">{item.point}</span>
-                    <span className="shrink-0 rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                      {item.citation}
-                    </span>
+                    <CitationBadge
+                      compact
+                      label={item.citation}
+                      active={Boolean(activeInspectorChunkId && item.chunkId && activeInspectorChunkId === item.chunkId)}
+                      onClick={() =>
+                        onInspectCitations?.(citationIndex.list, citationIndex.pointStart + idx)
+                      }
+                    />
                   </li>
                 ))}
               </ul>
