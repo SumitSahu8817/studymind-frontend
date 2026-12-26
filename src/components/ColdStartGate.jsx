@@ -13,7 +13,7 @@ export default function ColdStartGate({ children }) {
 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center dark:bg-slate-950">
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div className="sm-surface-1 w-full max-w-md rounded-3xl p-8">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-sm animate-pulse">
             <BookOpen className="h-7 w-7" />
           </div>
@@ -41,7 +41,7 @@ export default function ColdStartGate({ children }) {
   if (health.status === 'error') {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 text-center dark:bg-slate-950">
-        <div className="w-full max-w-md rounded-3xl border border-rose-200 bg-white p-8 shadow-sm dark:border-rose-900/60 dark:bg-slate-900">
+        <div className="sm-surface-1 w-full max-w-md rounded-3xl border-rose-500/35 p-8">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
             <ServerCrash className="h-7 w-7" />
           </div>

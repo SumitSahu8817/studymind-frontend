@@ -44,7 +44,7 @@ export default function LandingPage() {
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
       {/* Live API status banner */}
       <div className="mb-8 flex justify-center">
-        <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-xs dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+        <div className="sm-surface-1 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
           <Activity className="h-3.5 w-3.5 text-indigo-500" />
           {health.status === 'checking' && <span>Checking backend health...</span>}
           {health.status === 'waking' && (
@@ -100,7 +100,7 @@ export default function LandingPage() {
         {FEATURES.map(({ icon: Icon, title, description }) => (
           <div
             key={title}
-            className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition hover:border-indigo-300 dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-indigo-700"
+            className="sm-surface-1 rounded-2xl p-6 transition hover:border-indigo-500/50"
           >
             <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
               <Icon className="h-5 w-5" />

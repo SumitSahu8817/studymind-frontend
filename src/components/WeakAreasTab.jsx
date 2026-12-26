@@ -32,7 +32,7 @@ export default function WeakAreasTab({ notebookId, onPracticeWeakTopics }) {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900/70">
+      <div className="sm-surface-1 flex flex-col gap-4 rounded-2xl p-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Topic Mastery &amp; Weak Areas
@@ -54,13 +54,13 @@ export default function WeakAreasTab({ notebookId, onPracticeWeakTopics }) {
       </div>
 
       {loading ? (
-        <div className="space-y-3 animate-pulse">
+        <div className="space-y-3" aria-busy="true">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 rounded-2xl bg-slate-200 dark:bg-slate-800" />
+            <div key={i} className="sm-skeleton h-20 rounded-2xl" />
           ))}
         </div>
       ) : stats.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-12 text-center dark:border-slate-800 dark:bg-slate-900/40">
+        <div className="sm-surface-1 rounded-2xl border-dashed p-12 text-center">
           <Target className="mx-auto h-9 w-9 text-indigo-500" />
           <h3 className="mt-3 text-lg font-semibold text-slate-900 dark:text-white">
             No topic stats recorded yet
@@ -74,10 +74,10 @@ export default function WeakAreasTab({ notebookId, onPracticeWeakTopics }) {
           {stats.map((item) => (
             <div
               key={item._id}
-              className={`rounded-2xl border p-5 shadow-xs ${
+              className={`sm-surface-1 rounded-2xl border p-5 ${
                 item.isWeak
-                  ? 'border-amber-300 bg-amber-50/40 dark:border-amber-800/80 dark:bg-amber-950/20'
-                  : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900/70'
+                  ? 'border-amber-500/40 bg-amber-500/5'
+                  : ''
               }`}
             >
               <div className="flex items-start justify-between gap-3">
