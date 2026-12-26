@@ -8,8 +8,9 @@ Companion backend repository: [studymind-backend](https://github.com/SumitSahu88
 
 - **Account & OTP Auth:** Email signup, 6-digit OTP verification with 60s resend cooldown, login, and OTP-based password reset.
 - **Notebooks & Multi-Format Ingestion:** Organize study material into subject notebooks, upload text-layer PDFs with async indexing status polling, run 2-step image OCR preview/edit before saving, or paste raw notes.
-- **Cited Doubt Solver (SSE Chat):** Streams Markdown and GFM tables from the RAG backend with inline `[n]` citation pills and a side panel showing the exact source passage and match score.
-- **Cheat Sheets, Flashcards & Adaptive Quizzes:** Renders LaTeX formulas via KaTeX, exports cheat sheets to Markdown or print-ready PDF, provides keyboard-navigable flip flashcards, and grades quizzes with per-option wrong-answer explanations.
+- **Cited Doubt Solver (SSE Chat) & Source Inspector:** Streams Markdown and GFM tables from the RAG backend with inline `[n]` citation pills. Clicking any citation across Chat, Cheat Sheets, Flashcards, or Quiz explanations opens a right-side slide-over Source Inspector drawer with the highlighted source passage and Prev/Next navigation.
+- **Command Palette & Guided Onboarding:** Global `Ctrl/Cmd + K` fuzzy-search palette to switch notebooks, jump straight to PDF/OCR uploads, start quizzes, toggle sharing/theme, or load a pre-indexed OS/DBMS/Core CS Sample Prep Notebook (`POST /api/notebooks/sample`) during first-login onboarding or from the Dashboard.
+- **Cheat Sheets, Flashcards & Adaptive Quizzes:** Renders LaTeX formulas via KaTeX, exports cheat sheets to Markdown or print-ready PDF, provides keyboard-navigable flip flashcards, and grades quizzes with per-option wrong-answer explanations plus saved attempt review.
 - **Weak Areas & Public Sharing:** Highlights topics where accuracy drops below 60% for targeted drills, supports public read-only share links with one-click copy-to-account, and exposes an unauthenticated `/demo` workspace.
 
 ## Architecture
@@ -21,9 +22,10 @@ Browser (React 19 + React Router 7)
   │     └── Polls GET /api/health (up to 90s) with wake progress screen for Render free tier
   │
   ├── Contexts
-  │     ├── ThemeContext  ──► Dark/Light preference persisted in localStorage
-  │     ├── ToastContext  ──► Auto-dismiss status/error notifications
-  │     └── AuthContext   ──► JWT persistence, /auth/me sync, role check
+  │     ├── ThemeContext          ──► Dark-first theme + Light toggle persisted in localStorage
+  │     ├── ToastContext          ──► Accessible aria-live status/error notifications
+  │     ├── AuthContext           ──► JWT persistence, /auth/me sync, onboarding state
+  │     └── CommandPaletteContext ──► Global Ctrl/Cmd+K palette, recent commands, notebook shortcuts
   │
   ├── Pages & Tabs
   │     ├── Public: Landing (/), Demo (/demo), Shared (/share/:token), Auth flows
@@ -53,8 +55,8 @@ Browser (React 19 + React Router 7)
 client/
 ├── src/
 │   ├── api/            # Axios instance, error normalization, REST & SSE callers
-│   ├── components/     # Layout, Navbar, ColdStartGate, MathText, ProtectedRoute, Notebook tabs
-│   ├── context/        # AuthContext, ThemeContext, ToastContext
+│   ├── components/     # Layout, Navbar, ColdStartGate, SourceInspectorDrawer, CommandPalette, OnboardingTour, Skeletons, tabs
+│   ├── context/        # AuthContext, ThemeContext, ToastContext, CommandPaletteContext
 │   ├── hooks/          # useHealthStatus (cold-start polling)
 │   ├── pages/          # Route-level views (Landing, Auth, Dashboard, Notebook, Shared, Admin)
 │   ├── App.jsx
