@@ -1,29 +1,32 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   BookOpen,
   Copy,
   FileText,
   Globe,
+  HelpCircle,
   Layers,
   Lock,
   MessageSquare,
   Sparkles,
   Target,
-  HelpCircle,
 } from 'lucide-react';
 import { getNotebookApi, listSourcesApi } from '../api/notebooks.js';
 import { toggleNotebookShareApi } from '../api/share.js';
 import { getApiError } from '../api/auth.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { useCommandPalette } from '../context/CommandPaletteContext.jsx';
 import SourcesTab from '../components/SourcesTab.jsx';
 import ChatTab from '../components/ChatTab.jsx';
 import CheatSheetTab from '../components/CheatSheetTab.jsx';
 import FlashcardsTab from '../components/FlashcardsTab.jsx';
 import QuizTab from '../components/QuizTab.jsx';
 import WeakAreasTab from '../components/WeakAreasTab.jsx';
+import SourceInspectorDrawer from '../components/SourceInspectorDrawer.jsx';
+import { CheatSheetSkeleton } from '../components/Skeletons.jsx';
 
 const TABS = [
   { id: 'sources', label: 'Sources', icon: FileText },
@@ -34,10 +37,14 @@ const TABS = [
   { id: 'weak', label: 'Weak Areas', icon: Target },
 ];
 
+const VALID_TABS = new Set(TABS.map((t) => t.id));
+
 export default function NotebookPage() {
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, refreshUser } = useAuth();
   const toast = useToast();
+  const { setActiveNotebookApi } = useCommandPalette();
 
   const [activeTab, setActiveTab] = useState('sources');
   const [notebook, setNotebook] = useState(null);
@@ -47,12 +54,37 @@ export default function NotebookPage() {
   const [weakPracticeReq, setWeakPracticeReq] = useState(null);
   const [sharingBusy, setSharingBusy] = useState(false);
 
-  const handleToggleShare = async () => {
+  // Command palette cross-tab triggers
+  const [requestedSourceMode, setRequestedSourceMode] = useState(null);
+  const [cheatSheetTriggerKey, setCheatSheetTriggerKey] = useState(0);
+  const [quizTriggerKey, setQuizTriggerKey] = useState(0);
+
+  // Right-side Source Inspector Drawer state
+  const [inspector, setInspector] = useState({
+    isOpen: false,
+    citations: [],
+    activeIndex: 0,
+  });
+
+  const openInspector = useCallback((citationsList, startIndex = 0) => {
+    if (!citationsList || citationsList.length === 0) return;
+    setInspector({
+      isOpen: true,
+      citations: citationsList,
+      activeIndex: Math.min(Math.max(startIndex, 0), citationsList.length - 1),
+    });
+  }, []);
+
+  const handleToggleShare = useCallback(async () => {
     if (!notebook || sharingBusy) return;
     setSharingBusy(true);
     try {
       const updated = await toggleNotebookShareApi(notebook._id, !notebook.isPublic);
-      setNotebook((prev) => ({ ...prev, isPublic: updated.isPublic, shareToken: updated.shareToken }));
+      setNotebook((prev) => ({
+        ...prev,
+        isPublic: updated.isPublic,
+        shareToken: updated.shareToken,
+      }));
       if (updated.isPublic) {
         const shareUrl = `${window.location.origin}/share/${updated.shareToken}`;
         await navigator.clipboard?.writeText(shareUrl).catch(() => {});
@@ -65,7 +97,7 @@ export default function NotebookPage() {
     } finally {
       setSharingBusy(false);
     }
-  };
+  }, [notebook, sharingBusy, toast]);
 
   const handleCopyShareLink = async () => {
     if (!notebook?.shareToken) return;
@@ -77,6 +109,9 @@ export default function NotebookPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError('');
+    setInspector({ isOpen: false, citations: [], activeIndex: 0 });
+
     Promise.all([getNotebookApi(id), listSourcesApi(id)])
       .then(([nb, srcList]) => {
         if (!active) return;
@@ -98,6 +133,61 @@ export default function NotebookPage() {
     };
   }, [id, toast]);
 
+  // Honor ?tab=, ?mode=, and ?action= search params sent by Command Palette navigation
+  useEffect(() => {
+    if (loading || !notebook) return;
+    const tabParam = searchParams.get('tab');
+    const modeParam = searchParams.get('mode');
+    const actionParam = searchParams.get('action');
+
+    if (!tabParam && !modeParam && !actionParam) return;
+
+    if (tabParam && VALID_TABS.has(tabParam)) {
+      setActiveTab(tabParam);
+    }
+    if (modeParam && ['pdf', 'image', 'text'].includes(modeParam)) {
+      setActiveTab('sources');
+      setRequestedSourceMode({ mode: modeParam, ts: Date.now() });
+    }
+    if (actionParam === 'generate') {
+      setActiveTab('cheatsheet');
+      setCheatSheetTriggerKey((k) => k + 1);
+    } else if (actionParam === 'start') {
+      setActiveTab('quiz');
+      setQuizTriggerKey((k) => k + 1);
+    }
+
+    setSearchParams({}, { replace: true });
+  }, [loading, notebook, searchParams, setSearchParams]);
+
+  // Register live Command Palette actions for this notebook
+  useEffect(() => {
+    if (!notebook) {
+      setActiveNotebookApi(null);
+      return undefined;
+    }
+
+    setActiveNotebookApi({
+      notebook,
+      onSelectTab: (tab) => setActiveTab(tab),
+      onSelectSourceMode: (mode) => {
+        setActiveTab('sources');
+        setRequestedSourceMode({ mode, ts: Date.now() });
+      },
+      onGenerateCheatSheet: () => {
+        setActiveTab('cheatsheet');
+        setCheatSheetTriggerKey((k) => k + 1);
+      },
+      onStartQuiz: () => {
+        setActiveTab('quiz');
+        setQuizTriggerKey((k) => k + 1);
+      },
+      onToggleShare: handleToggleShare,
+    });
+
+    return () => setActiveNotebookApi(null);
+  }, [notebook, handleToggleShare, setActiveNotebookApi]);
+
   // Poll every 2 seconds while any source is processing
   const hasProcessing = sources.some((s) => s.status === 'processing');
   useEffect(() => {
@@ -115,11 +205,11 @@ export default function NotebookPage() {
   if (loading) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <div className="space-y-4 animate-pulse">
-          <div className="h-8 w-64 rounded-lg bg-slate-200 dark:bg-slate-800" />
-          <div className="h-12 w-full rounded-xl bg-slate-200 dark:bg-slate-800" />
-          <div className="h-72 w-full rounded-2xl bg-slate-200 dark:bg-slate-800" />
+        <div className="mb-6 space-y-3">
+          <div className="sm-skeleton h-8 w-64 rounded-lg" />
+          <div className="sm-skeleton h-11 w-full rounded-xl" />
         </div>
+        <CheatSheetSkeleton />
       </div>
     );
   }
@@ -141,6 +231,9 @@ export default function NotebookPage() {
     );
   }
 
+  const activeInspectorChunkId =
+    inspector.isOpen ? inspector.citations[inspector.activeIndex]?.chunkId || '' : '';
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 print:p-0">
       <div className="print:hidden mb-6">
@@ -154,13 +247,20 @@ export default function NotebookPage() {
 
         <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
               <BookOpen className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-                {notebook.title}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                  {notebook.title}
+                </h1>
+                {notebook.isSample && (
+                  <span className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">
+                    Sample Prep
+                  </span>
+                )}
+              </div>
               {notebook.description && (
                 <p className="text-sm text-slate-600 dark:text-slate-400">
                   {notebook.description}
@@ -176,8 +276,8 @@ export default function NotebookPage() {
               disabled={sharingBusy}
               className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                 notebook.isPublic
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                  : 'sm-surface-1 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'
               }`}
             >
               {notebook.isPublic ? (
@@ -208,13 +308,13 @@ export default function NotebookPage() {
 
         {user?.quota && (
           <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-400">
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
+            <span className="sm-surface-2 rounded-lg px-2.5 py-1">
               Chat: <strong className="text-slate-900 dark:text-white">{user.quota.chat.remaining}</strong>/{user.quota.chat.limit} left
             </span>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
+            <span className="sm-surface-2 rounded-lg px-2.5 py-1">
               Uploads: <strong className="text-slate-900 dark:text-white">{user.quota.upload.remaining}</strong>/{user.quota.upload.limit} left
             </span>
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
+            <span className="sm-surface-2 rounded-lg px-2.5 py-1">
               AI Gen: <strong className="text-slate-900 dark:text-white">{user.quota.generation.remaining}</strong>/{user.quota.generation.limit} left
             </span>
           </div>
@@ -222,24 +322,30 @@ export default function NotebookPage() {
       </div>
 
       {/* Tab Bar */}
-      <div className="print:hidden mb-6 flex gap-1 overflow-x-auto border-b border-slate-200 pb-px dark:border-slate-800">
+      <div
+        role="tablist"
+        aria-label="Notebook study tools"
+        className="print:hidden mb-6 flex gap-1 overflow-x-auto border-b border-slate-200/80 pb-px dark:border-slate-800"
+      >
         {TABS.map(({ id: tabId, label, icon: Icon }) => {
           const active = activeTab === tabId;
           return (
             <button
               key={tabId}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setActiveTab(tabId)}
               className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition ${
                 active
-                  ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
+                  ? 'border-indigo-500 text-indigo-600 dark:text-indigo-400'
                   : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" />
               {label}
               {tabId === 'sources' && (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <span className="sm-surface-2 rounded-full px-2 py-0.5 text-xs text-slate-600 dark:text-slate-300">
                   {sources.length}
                 </span>
               )}
@@ -253,6 +359,7 @@ export default function NotebookPage() {
         <SourcesTab
           notebookId={notebook._id}
           sources={sources}
+          requestedMode={requestedSourceMode}
           onSourcesChange={(updater) => {
             setSources(updater);
             refreshUser();
@@ -265,6 +372,8 @@ export default function NotebookPage() {
           sources={sources}
           onGoToSources={() => setActiveTab('sources')}
           onQuotaChanged={refreshUser}
+          onInspectCitations={openInspector}
+          activeInspectorChunkId={activeInspectorChunkId}
         />
       )}
       {activeTab === 'cheatsheet' && (
@@ -273,6 +382,9 @@ export default function NotebookPage() {
           notebookTitle={notebook.title}
           sources={sources}
           onQuotaChanged={refreshUser}
+          onInspectCitations={openInspector}
+          activeInspectorChunkId={activeInspectorChunkId}
+          triggerGenerateKey={cheatSheetTriggerKey}
         />
       )}
       {activeTab === 'flashcards' && (
@@ -280,15 +392,21 @@ export default function NotebookPage() {
           notebookId={notebook._id}
           sources={sources}
           onQuotaChanged={refreshUser}
+          onInspectCitations={openInspector}
+          activeInspectorChunkId={activeInspectorChunkId}
         />
       )}
       {activeTab === 'quiz' && (
         <QuizTab
           notebookId={notebook._id}
+          isSample={Boolean(notebook.isSample)}
           sources={sources}
           weakRequest={weakPracticeReq}
           onClearWeakRequest={() => setWeakPracticeReq(null)}
           onQuizCompleted={refreshUser}
+          onInspectCitations={openInspector}
+          activeInspectorChunkId={activeInspectorChunkId}
+          triggerStartKey={quizTriggerKey}
         />
       )}
       {activeTab === 'weak' && (
@@ -300,6 +418,20 @@ export default function NotebookPage() {
           }}
         />
       )}
+
+      {/* Slide-Over Source Inspector Drawer */}
+      <SourceInspectorDrawer
+        isOpen={inspector.isOpen}
+        notebookId={notebook._id}
+        citations={inspector.citations}
+        activeIndex={inspector.activeIndex}
+        onChangeIndex={(nextIdx) =>
+          setInspector((prev) => ({ ...prev, activeIndex: nextIdx }))
+        }
+        onClose={() =>
+          setInspector((prev) => ({ ...prev, isOpen: false }))
+        }
+      />
     </div>
   );
 }

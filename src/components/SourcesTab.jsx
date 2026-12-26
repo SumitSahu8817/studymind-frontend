@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -27,7 +27,7 @@ const INPUT_MODES = [
   { id: 'text', label: 'Paste Text', icon: ClipboardPaste },
 ];
 
-export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
+export default function SourcesTab({ notebookId, sources, onSourcesChange, requestedMode }) {
   const toast = useToast();
   const pdfInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -48,6 +48,12 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
   const [pasteText, setPasteText] = useState('');
 
   const [deletingId, setDeletingId] = useState(null);
+
+  useEffect(() => {
+    if (requestedMode?.mode && ['pdf', 'image', 'text'].includes(requestedMode.mode)) {
+      setMode(requestedMode.mode);
+    }
+  }, [requestedMode]);
 
   const limitReached = sources.length >= MAX_SOURCES;
 
@@ -176,26 +182,28 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
     <div className="grid gap-6 lg:grid-cols-12">
       {/* Left: Ingestion Panel */}
       <div className="lg:col-span-5">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="sm-surface-1 rounded-2xl p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               Add Study Material
             </h2>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="sm-surface-2 rounded-full px-2.5 py-0.5 text-xs font-medium text-slate-600 dark:text-slate-300">
               {sources.length} / {MAX_SOURCES} sources
             </span>
           </div>
 
           {/* Mode Tabs */}
-          <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-950">
+          <div className="sm-surface-2 mt-4 grid grid-cols-3 gap-1.5 rounded-xl p-1" role="tablist">
             {INPUT_MODES.map(({ id, label, icon: Icon }) => (
               <button
                 key={id}
                 type="button"
+                role="tab"
+                aria-selected={mode === id}
                 onClick={() => setMode(id)}
                 className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium transition ${
                   mode === id
-                    ? 'bg-white text-indigo-600 shadow-xs dark:bg-slate-800 dark:text-indigo-400'
+                    ? 'sm-surface-1 text-indigo-600 dark:text-indigo-300'
                     : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 }`}
               >
@@ -206,7 +214,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
           </div>
 
           {limitReached && (
-            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300">
+            <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
               Maximum 20 sources reached for this notebook. Delete an existing source to add more.
             </div>
           )}
@@ -224,7 +232,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                   value={pdfTitle}
                   onChange={(e) => setPdfTitle(e.target.value)}
                   placeholder="Defaults to PDF filename"
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="sm-surface-2 mt-1 w-full rounded-xl px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:text-white"
                 />
               </div>
 
@@ -238,7 +246,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                   accept="application/pdf,.pdf"
                   disabled={limitReached || uploading}
                   onChange={(e) => setPdfFile(e.target.files?.[0] || null)}
-                  className="mt-1 block w-full cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                  className="sm-surface-2 mt-1 block w-full cursor-pointer rounded-xl border-dashed p-3 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500 dark:text-slate-300"
                 />
                 <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
                   Each page keeps its exact citation (e.g. &ldquo;Page 3&rdquo;). Scanned PDFs without text should use Photo / Image OCR.
@@ -270,10 +278,10 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                     accept="image/png,image/jpeg,image/webp"
                     disabled={limitReached || ocrRunning}
                     onChange={(e) => handleImageSelected(e.target.files?.[0])}
-                    className="mt-1 block w-full cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300"
+                    className="sm-surface-2 mt-1 block w-full cursor-pointer rounded-xl border-dashed p-3 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500 dark:text-slate-300"
                   />
                   {ocrRunning && (
-                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-50 p-3 text-xs font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-indigo-500/12 p-3 text-xs font-medium text-indigo-700 dark:text-indigo-300">
                       <Loader2 className="h-4 w-4 animate-spin" />
                       Running Tesseract OCR on image... Nothing is saved until you review.
                     </div>
@@ -283,7 +291,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                 <form onSubmit={handleSaveOcrDraft} className="space-y-3">
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>Review &amp; fix OCR text before saving</span>
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <span className="rounded bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-700 dark:text-emerald-300">
                       {ocrDraft.confidence}% confidence
                     </span>
                   </div>
@@ -300,7 +308,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                       onChange={(e) =>
                         setOcrDraft((prev) => ({ ...prev, title: e.target.value }))
                       }
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="sm-surface-2 mt-1 w-full rounded-xl px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:text-white"
                     />
                   </div>
 
@@ -316,7 +324,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                       onChange={(e) =>
                         setOcrDraft((prev) => ({ ...prev, text: e.target.value }))
                       }
-                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      className="sm-surface-2 mt-1 w-full rounded-xl px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:text-white"
                     />
                   </div>
 
@@ -324,7 +332,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                     <button
                       type="button"
                       onClick={() => setOcrDraft(null)}
-                      className="rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      className="sm-surface-2 rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
                     >
                       Discard
                     </button>
@@ -356,7 +364,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                   value={pasteTitle}
                   onChange={(e) => setPasteTitle(e.target.value)}
                   placeholder="e.g., Normalization Cheat Notes"
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="sm-surface-2 mt-1 w-full rounded-xl px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:text-white"
                 />
               </div>
 
@@ -376,7 +384,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
                   placeholder="Paste lecture notes, definitions, or textbook summaries here..."
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                  className="sm-surface-2 mt-1 w-full rounded-xl px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:text-white"
                 />
               </div>
 
@@ -395,13 +403,13 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
 
       {/* Right: Sources List */}
       <div className="lg:col-span-7">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/70">
+        <div className="sm-surface-1 rounded-2xl p-5">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             Uploaded Sources
           </h2>
 
           {sources.length === 0 ? (
-            <div className="mt-6 rounded-xl border border-dashed border-slate-300 p-10 text-center dark:border-slate-800">
+            <div className="sm-surface-2 mt-6 rounded-xl border-dashed p-10 text-center">
               <FileText className="mx-auto h-8 w-8 text-slate-400" />
               <p className="mt-3 text-sm font-medium text-slate-700 dark:text-slate-300">
                 No sources uploaded yet
@@ -411,12 +419,12 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
               </p>
             </div>
           ) : (
-            <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">
+            <div className="mt-4 divide-y divide-slate-200/70 dark:divide-slate-800">
               {sources.map((src) => (
                 <div key={src._id} className="flex items-start justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      <span className="sm-surface-2 rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                         {src.type}
                       </span>
                       <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
@@ -453,7 +461,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                     </div>
 
                     {src.status === 'failed' && src.errorMessage && (
-                      <p className="mt-1.5 rounded-lg bg-rose-50 px-2.5 py-1.5 text-xs text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                      <p className="mt-1.5 rounded-lg bg-rose-500/10 px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-300">
                         {src.errorMessage}
                       </p>
                     )}
@@ -464,7 +472,7 @@ export default function SourcesTab({ notebookId, sources, onSourcesChange }) {
                     onClick={() => handleDeleteSource(src)}
                     disabled={deletingId === src._id}
                     aria-label={`Delete ${src.title}`}
-                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
+                    className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-600 disabled:opacity-50 dark:hover:text-rose-400"
                   >
                     {deletingId === src._id ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

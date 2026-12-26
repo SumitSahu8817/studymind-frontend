@@ -1,12 +1,14 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { BookOpen, LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
+import { BookOpen, Compass, LogOut, Moon, Search, ShieldCheck, Sun } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import { useCommandPalette } from '../context/CommandPaletteContext.jsx';
 
 export default function Navbar() {
   const { isDark, toggleTheme } = useTheme();
   const { isAuthenticated, user, logout } = useAuth();
+  const { openPalette, openTour } = useCommandPalette();
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -24,7 +26,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="print:hidden sticky top-0 z-30 border-b border-slate-200/80 bg-white/80 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80">
+    <header className="print:hidden sm-glass sticky top-0 z-30">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link to="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
@@ -33,7 +35,18 @@ export default function Navbar() {
           <span className="text-lg text-slate-900 dark:text-white">StudyMind</span>
         </Link>
 
-        <nav className="flex items-center gap-3 sm:gap-5">
+        <nav className="flex items-center gap-2.5 sm:gap-4" aria-label="Main Navigation">
+          <button
+            type="button"
+            onClick={openPalette}
+            aria-label="Open Command Palette (Ctrl + K)"
+            className="sm-surface-2 inline-flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-indigo-400 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+          >
+            <Search className="h-3.5 w-3.5 text-indigo-500" />
+            <span className="hidden sm:inline">Commands</span>
+            <kbd className="sm-kbd hidden sm:inline-block">Ctrl K</kbd>
+          </button>
+
           {isAuthenticated ? (
             <>
               <NavLink to="/dashboard" className={linkClass}>
@@ -43,17 +56,26 @@ export default function Navbar() {
                 <NavLink to="/admin/users" className={linkClass}>
                   <span className="inline-flex items-center gap-1">
                     <ShieldCheck className="h-4 w-4" />
-                    <span>Admin</span>
+                    <span className="hidden sm:inline">Admin</span>
                   </span>
                 </NavLink>
               )}
-              <span className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 md:inline-block dark:bg-slate-900 dark:text-slate-300">
+              <button
+                type="button"
+                onClick={openTour}
+                aria-label="Open guided tour"
+                title="Quick tour"
+                className="sm-surface-2 hidden h-9 w-9 items-center justify-center rounded-lg text-slate-600 transition hover:text-indigo-500 md:inline-flex dark:text-slate-300"
+              >
+                <Compass className="h-4 w-4" />
+              </button>
+              <span className="sm-surface-2 hidden rounded-full px-3 py-1 text-xs font-medium text-slate-700 lg:inline-block dark:text-slate-300">
                 {user?.name}
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="sm-surface-2 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <LogOut className="h-4 w-4" />
                 <span className="hidden sm:inline">Logout</span>
@@ -77,7 +99,7 @@ export default function Navbar() {
             type="button"
             onClick={toggleTheme}
             aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 transition hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="sm-surface-2 flex h-9 w-9 items-center justify-center rounded-lg text-slate-700 transition hover:bg-slate-200/70 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
